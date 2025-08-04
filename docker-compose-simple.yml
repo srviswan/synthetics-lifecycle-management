@@ -1,0 +1,98 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: equity-swaps-postgres
+    environment:
+      POSTGRES_DB: equity_swaps
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - equity-swaps-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: equity-swaps-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - equity-swaps-network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: equity-swaps-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - equity-swaps-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: equity-swaps-kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9092:9092"
+    networks:
+      - equity-swaps-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: equity-swaps-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+    networks:
+      - equity-swaps-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: equity-swaps-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - equity-swaps-network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: equity-swaps-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@equityswaps.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - equity-swaps-network
+
+volumes:
+  postgres_data:
+  grafana_data:
+
+networks:
+  equity-swaps-network:
+    driver: bridge 

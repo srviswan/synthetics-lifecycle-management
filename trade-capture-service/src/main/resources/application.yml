@@ -1,0 +1,104 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: trade-capture-service
+  
+  # Database Configuration
+  datasource:
+    url: jdbc:postgresql://localhost:5432/trade_capture_db
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+  
+  # Kafka Configuration
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: trade-capture-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+
+  # Service Discovery (disabled for now)
+  cloud:
+    consul:
+      discovery:
+        enabled: false
+
+# Kafka Topics Configuration
+kafka:
+  topics:
+    raw-trades: raw-trades
+    processed-trades: processed-trades
+    dead-letter-queue: trade-capture-dlq
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# Logging
+logging:
+  level:
+    com.synthetics.equityswap.tradecapture: DEBUG
+    org.springframework.kafka: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Trade Capture Configuration
+trade:
+  capture:
+    validation:
+      enabled: true
+      rules:
+        - name: "TradeIdValidation"
+          enabled: true
+        - name: "SymbolValidation"
+          enabled: true
+        - name: "QuantityValidation"
+          enabled: true
+        - name: "PriceValidation"
+          enabled: true
+    enrichment:
+      enabled: true
+      rules:
+        - name: "CounterpartyEnrichment"
+          enabled: true
+        - name: "InstrumentEnrichment"
+          enabled: true
+        - name: "VenueEnrichment"
+          enabled: true
+    transformation:
+      enabled: true
+      rules:
+        - name: "CashToDerivativeTransformation"
+          enabled: true
+        - name: "SwapBlotterCreation"
+          enabled: true 
